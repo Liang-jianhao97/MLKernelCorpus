@@ -1687,10 +1687,115 @@
                   "vgpr_count": 746,
                   "sgpr_count": 66,
                   "scratch_bytes_per_thread": 0,
-                  "static_lds_bytes": 280576
+                  "static_lds_bytes": 280576,
+                  "scope": "Historical single-call dump: first cold compile without expert hints. It is not the timed expert-on kernel; see geak_bmm_validation for corrected resource provenance."
                 }
               },
               "limitations": "No global optimality claim. Multicast, pipeline and LLVM scheduling contributions have not been fully isolated. No new Gluon configuration beat the current delivery. Clocks/power were not changed. A guard rejected one invocation before launch when another GPU process was present; it was retried after the node became idle."
+            },
+            "geak_bmm_validation": {
+              "measured_on": "2026-11-29",
+              "scope": "Same d01-3 node, own container, environment, BF16 token-major inputs and frozen timing implementation as native_flydsl_matched_comparison; each GPU command holds the official shared lock and passes an idle check.",
+              "agent": "GEAK d87dbb179099e2195fcfa7c4b25b6b215d1aaf61 standalone runtime with a custom CPU-only workflow, two local logged-in Codex workers; GPU validation performed independently. Not the upstream gfx1250 GPU workflow.",
+              "decision": "Keep AITER 89a2112f8f0425a32c2552d218a80cb40c7597c7 and its existing corpus commands. No tested candidate improved the existing best kernels reliably; fix FlyDSL compile-hint consistency across cold/warm caches.",
+              "short_method": "Seed-0 integer inputs, one outer warm call, unchanged do_bench_cudagraph(rep=20, return_mode=mean), median of three fresh processes. Full-output exact checks after timing.",
+              "gluon": {
+                "us": 753.1765188489642,
+                "tflops": 2919.665178771955,
+                "samples_us": [
+                  753.1765188489642,
+                  753.023202078683,
+                  754.13635798863
+                ]
+              },
+              "flydsl_native": {
+                "us": 889.5111166912576,
+                "tflops": 2472.170627537266,
+                "samples_us": [
+                  890.3421567833942,
+                  889.5111166912576,
+                  889.5095410554305
+                ]
+              },
+              "gluon_throughput_gain_percent": 18.101280965403088,
+              "steady": {
+                "method": "Seed-0 random BF16, 32 calls/graph, approximately 3 s warmup, five approximately 1 s samples per round, forward/reverse order; ten-sample pooled median and full pre/post finite/allclose checks.",
+                "gluon": {
+                  "us": 901.4392375946045,
+                  "tflops": 2439.4581063720516,
+                  "samples_us": [
+                    898.448657989502,
+                    899.5935440063477,
+                    899.5096206665039,
+                    901.1135101318359,
+                    901.764965057373,
+                    900.556755065918,
+                    902.0343780517578,
+                    902.7500152587891,
+                    904.0164947509766,
+                    904.4302940368652
+                  ]
+                },
+                "flydsl_native": {
+                  "us": 1048.3575300736861,
+                  "tflops": 2097.5890309076494,
+                  "samples_us": [
+                    1049.4513078169389,
+                    1047.37680608576,
+                    1048.5572814941406,
+                    1047.9641538677793,
+                    1048.907655658144,
+                    1049.5716441761365,
+                    1046.3175918116715,
+                    1048.0095834443064,
+                    1048.1577786532314,
+                    1051.8824259440105
+                  ]
+                },
+                "gluon_throughput_gain_percent": 16.298191420102516
+              },
+              "flydsl_compile_hint_correction": {
+                "source_commit": "7bc8f138e9b3e284b60699471ed4072db39b58d3",
+                "tested_kernel_sha256": "b3d55754afb4c8a608311e9b66936cb0678c33009ef3c3e053976594b3f174f7",
+                "change": "Move the same compile_hints assignment outside the traced JIT body, before the first launch. No kernel algorithm, layout, synchronization, tile or benchmark change.",
+                "historical_scope": "The Nov28 measurements used fresh caches and an internal timing-helper warmup. Preserve those timings; distinguish the first-call unhinted IR from the timed expert-on IR.",
+                "verified_isa": "Legacy cold second-call ISA and corrected cold first/second-call ISA are byte-identical: SHA256 2f22d382b6b4fe6aba486d9ab3be466e1a555836c8722bef744dc50191a2d4a0. Legacy first-call ISA differs; resource counts happen to match.",
+                "warm_cache_short": {
+                  "method": "Separate three-process comparison reusing the corresponding disk cache; same integer input/timer. Legacy hints remain empty on cache hits; corrected hints remain expert-on.",
+                  "legacy": {
+                    "us": 967.6925568353563,
+                    "tflops": 2272.439981086,
+                    "samples_us": [
+                      967.6925568353563,
+                      966.5566943940662,
+                      969.3320047287714
+                    ]
+                  },
+                  "corrected": {
+                    "us": 899.7181602146314,
+                    "tflops": 2444.124563438193,
+                    "samples_us": [
+                      899.7539769048276,
+                      899.7181602146314,
+                      899.5194227799126
+                    ]
+                  }
+                },
+                "timed_expert_resources": {
+                  "vgpr_count": 746,
+                  "sgpr_count": 66,
+                  "scratch_bytes_per_thread": 0,
+                  "static_lds_bytes": 280576
+                },
+                "reproduction_artifact": "Local bmm_benchmark/20261129_geak/final_native and geak_bmm_validation_20261129.zip contain the corrected adapter, frozen benchmark, probes and original evidence. Research files are not Gluon corpus workloads."
+              },
+              "ablation_outcome": [
+                "Gluon constant K advances remove scalar instructions and one SGPR but do not improve repeatable performance.",
+                "Moving the Gluon output descriptor introduces 16 bytes/thread scratch and regresses performance; rejected.",
+                "FlyDSL coexec variants are slower. The coexec plus post-misched second steady run aborted with a GPU page fault (exit 134); root cause was not isolated and the family was withdrawn.",
+                "Explicit post-misched and barrier latency=32 provide no reliable gain."
+              ],
+              "limitations": "No global optimality or fixed regression-threshold claim. Clocks/power were not changed. Failed and incomplete candidates are retained in the local report and excluded from validated delivery baselines."
             }
           },
           "historical_performance": {
