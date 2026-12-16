@@ -146,11 +146,6 @@ When launching this subagent, provide these additional instructions:
 - Your working directory for reading `forks.txt` is `/root/MI450KernelCorpus/MI450/agent/`.
 - A reference script exists at `MI450/agent/resources/build_aiter_manifest.py` that can accelerate manifest generation. See `extract_aiter_triton_kernels.md` for details.
 
-Keep the fixed V4.1 Flash workload separate from the discovered AITER model
-manifest. When regenerating manifests, follow
-[`extract_v41_flash_kernels.md`](extract_v41_flash_kernels.md) against the
-selected AITER checkout. Otherwise use the checked-in V4.1 Flash manifest.
-
 ### Subagent A2: Triton Kernel Manifests
 
 Launch a subagent using the prompt from `MI450/agent/extract_triton_kernels.md`.
@@ -186,7 +181,6 @@ Wait for all three subagents to complete before proceeding. If any subagent fail
 After all subagents complete, verify these files exist:
 
 - `MI450/agent/aiter_model_manifest.json`
-- `MI450/agent/v41_flash_model_manifest.json`
 - `MI450/agent/vanilla_kernel_manifest.json`
 - `MI450/agent/gluon_kernel_manifest.json`
 - `MI450/agent/best_kernel_manifest.json`
@@ -323,7 +317,7 @@ python3 -c "import triton; print(triton.__version__)"
 
 ## Phase 4B: Generate LLVM IR (Aiter Kernels)
 
-Use AITER's Triton for the discovered AITER manifest and the fixed V4.1 Flash manifest.
+Now compile every kernel from the **aiter manifest only** using aiter's Triton.
 
 ### Setup
 
@@ -353,23 +347,11 @@ For each kernel entry in `aiter_model_manifest.json`:
 3. Find `.llir` files: `find ~/.triton/cache -name "*.llir" -type f`
 4. Copy to `MI450/kernels/aiter/`
 
-### V4.1 Flash fixed GEMMs
-
-Follow [the V4.1 Flash instructions](extract_v41_flash_kernels.md). Run each
-`gluon.run_command` from the corpus root. The runner exports the target IR
-directly, without a cache scan. Use a fresh process per case. On another HIP
-architecture append `--target-arch gfx1250` to compile only. With no HIP GPU
-mark each case skipped. Copy only the named, verified IR to
-`MI450/kernels/v41_flash/` and include each case ID, M × N × K, command,
-host architecture and launch count in the mapping. Report the upstream
-AITER tests separately from IR status.
-
 ### Manifest-to-Directory Mapping (Stage B)
 
 | Manifest File | Output Directory |
 |---------------|-----------------|
 | `aiter_model_manifest.json` | `MI450/kernels/aiter/` |
-| `v41_flash_model_manifest.json` | `MI450/kernels/v41_flash/` |
 
 ## Phase 5B: Create Mapping Files
 
@@ -416,8 +398,7 @@ In each output subdirectory under `MI450/kernels/` (from both stages), create a 
 ### Rules for mapping.json
 
 - **Every kernel entry** from the manifest must appear in the mapping, even if it failed.
-- `"status"` is one of: `"success"`, `"cross_compiled"`, `"compilation_failed"`, `"launch_failed_ir_captured"`, `"import_error"`, `"skipped"`, `"deduplicated"`.
-- `"cross_compiled"` records verified target IR compiled without launching. Count it as compiled IR and report native execution separately.
+- `"status"` is one of: `"success"`, `"compilation_failed"`, `"launch_failed_ir_captured"`, `"import_error"`, `"skipped"`, `"deduplicated"`.
 - `"launch_failed_ir_captured"` means the kernel launch failed (no GPU) but the `.llir` was captured from the cache — this is the expected outcome for most kernels during cross-compilation.
 - `"deduplicated"` means this kernel produced a `.llir` file identical to another kernel's IR. The original file was removed and `"deduplicated_to"` points to the canonical copy that was kept. This status is set by Phase 6.
 - `"filename"` is `null` when no `.llir` was produced (or when deduplicated).

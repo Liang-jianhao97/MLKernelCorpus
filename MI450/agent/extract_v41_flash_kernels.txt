@@ -1,0 +1,33 @@
+V4.1 Flash prefill GEMMs for MI450 (gfx1250)
+
+During Stage B, generate the V4.1 Flash entries for the AITER manifest
+using the AITER checkout selected in MI450/agent/forks.txt.
+Keep the following four local shapes, shared by TP1 and TP4 at concurrency 64.
+
+M x N x K             Output   Reference dispatch   Tile M x N x K   Buffers   Warps
+7168 x  512 x 5120    BF16     compute_bound        128 x 128 x 64       5        8
+8192 x  512 x 5120    BF16     compute_bound        128 x 128 x 64       5        8
+7168 x 1024 x 5120    FP32     bandwidth_bound      128 x 128 x 128      2        2
+8192 x 1024 x 5120    FP32     bandwidth_bound      128 x 128 x 128      2        2
+
+All four cases exceed the modeled compute ridge of 189 FLOP/byte. The
+dispatch names identify the AITER implementations. They do not determine
+the roofline classification.
+
+1. Resolve gemm_a16w16 in aiter/ops/triton/gemm/basic/gemm_a16w16.py
+   and its Gluon targets in
+   aiter/ops/triton/_gluon_kernels/gfx1250/gemm/basic/gemm_a16w16.py.
+   The reference source revision is a97f50d2672788dafa4ce22c13cc09cd90913681.
+   Check the selected revision for changes to symbols and launch arguments.
+
+2. Generate one reproducible command per row using the upstream Gluon
+   wrapper. Use contiguous BF16 X[M,K] and W[N,K] for Y = X @ W.T, with
+   the listed output dtype, TN layout, no bias and no activation. Use the
+   listed nonpersistent configurations with waves_per_eu=0. Set
+   REGISTER_STORE=0 for compute_bound. Report unsupported cases.
+
+3. Record the actual source revision, symbol, command and launch settings.
+   Collect only the target LLVM IR. Verify HIP gfx1250 and wave32. On a
+   different HIP GPU, set TRITON_OVERRIDE_ARCH=gfx1250 before importing
+   Triton and compile without launching. Report native AITER test results
+   separately. Retain all four shape mappings when deduplicating identical IR.
