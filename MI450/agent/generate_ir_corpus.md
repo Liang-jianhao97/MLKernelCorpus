@@ -27,7 +27,7 @@ Before doing any work, check whether the user has provided a Docker image or con
 > - Python 3.11+
 > - CMake >= 3.20, Ninja, and a C++20 compiler (gcc 11+ or clang 14+)
 >
-> I will cross-compile kernels for gfx1250 inside this container. A gfx1250 GPU is not required — only the compilation toolchain."
+> I will cross-compile kernels for gfx1250 inside this container. ATOM can use any visible HIP GPU for tensor allocation. Only native validation needs gfx1250."
 
 Do not attempt to proceed without a Docker environment.
 
@@ -191,9 +191,9 @@ Use `MI450/agent/extract_minimax_m3_kernels.md` for this source group.
   subagent to rebuild it from the fixed input and selected source checkout.
 - In reuse mode, check `workload_sha256` and use the ATOM commit recorded in the
   manifest. Updating ATOM requires regeneration and adapter review.
-- Manifest generation is CPU-only. IR extraction needs a gfx1250 GPU; without
-  one, generate the manifest and record its IR entries as `skipped`. No model
-  serving environment is required.
+- Manifest generation is CPU-only. IR extraction requires a visible HIP GPU
+  for tensors. Without one, generate the manifest and mark IR and native tests
+  as `skipped`. No model serving environment is required.
 
 **Compatibility and adapter updates**
 
@@ -206,7 +206,7 @@ automatic compatibility with arbitrary ATOM versions.
 
 Follow the update procedure in `extract_minimax_m3_kernels.md`: inspect the
 selected ATOM revision, update only the necessary host adapters, regenerate the
-manifest, then run native UTs and the three extraction commands. Keep kernel
+manifest, then validate according to the available hardware below. Keep kernel
 bodies and accuracy tests in ATOM. Do not disable source-hash checks or report
 historical measurements as new validation.
 
@@ -218,13 +218,22 @@ silently replace kernels, change shapes or drop cases.
 **IR extraction handoff**
 
 Use the recorded ATOM commit, cloning the repository if needed, with compatible
-AITER dependencies on `PYTHONPATH`. Run each entry's command from the corpus root.
-The runner accepts `--manifest` for outputs generated at another path.
+AITER dependencies on `PYTHONPATH` and the Stage A Triton installation. Run each
+entry's command from the corpus root in a fresh process. The runner accepts
+`--manifest` for outputs generated at another path.
+
+- On gfx1250, run ATOM's native UTs and the unmodified extraction commands.
+  Require `status=success`, one target launch and `gpu_completion_confirmed=true`.
+- On another HIP GPU, append `--target-arch gfx1250` to each extraction command.
+  This sets `TRITON_OVERRIDE_ARCH` before importing Triton and compiles without
+  launching. Require `status=cross_compiled`, zero target launches and
+  `gpu_completion_confirmed=false`. Record `host_architecture` in the mapping
+  and mark native gfx1250 UTs as skipped.
 
 Collect only that case's named `.llir` and JSON result in
-`/tmp/minimax-m3-corpus/`, not setup IR from the Triton cache. Require exit 0,
-JSON `status=success`, one target launch, a matching IR SHA256 and gfx1250 compiler
-metadata. Do not reuse old output after a failed run.
+`/tmp/minimax-m3-corpus/`. Require exit 0, the corresponding JSON result above,
+a matching IR SHA256 and HIP gfx1250 wave32 compiler metadata. Do not collect
+setup IR from the cache or reuse old output after a failed run.
 
 Include `atom` in mappings, deduplication and the final report. Record the workload
 hash and selected ATOM commit in its mapping, and report native UTs separately
@@ -459,7 +468,8 @@ In each output subdirectory under `MI450/kernels/` (from both stages), create a 
 ### Rules for mapping.json
 
 - **Every kernel entry** from the manifest must appear in the mapping, even if it failed.
-- `"status"` is one of: `"success"`, `"compilation_failed"`, `"launch_failed_ir_captured"`, `"import_error"`, `"skipped"`, `"deduplicated"`.
+- `"status"` is one of: `"success"`, `"cross_compiled"`, `"compilation_failed"`, `"launch_failed_ir_captured"`, `"import_error"`, `"skipped"`, `"deduplicated"`.
+- `"cross_compiled"` means the runner compiled the target and collected IR without attempting a launch. Count the IR in the corpus and report native validation separately.
 - `"launch_failed_ir_captured"` means the kernel launch failed (no GPU) but the `.llir` was captured from the cache — this is the expected outcome for most kernels during cross-compilation.
 - `"deduplicated"` means this kernel produced a `.llir` file identical to another kernel's IR. The original file was removed and `"deduplicated_to"` points to the canonical copy that was kept. This status is set by Phase 6.
 - `"filename"` is `null` when no `.llir` was produced (or when deduplicated).
@@ -484,7 +494,7 @@ python3 MI450/agent/resources/dedup_kernels.py MI450/kernels
 The script:
 1. Hashes every `.llir` file across all subdirectories
 2. Groups files with identical content
-3. For each duplicate group, keeps one **canonical** copy based on directory priority: `best` > `OAI` > `gluon` > `aiter` > `triton` (within the same directory, alphabetically first wins)
+3. For each duplicate group, keeps one **canonical** copy based on directory priority: `best` > `OAI` > `gluon` > `aiter` > `triton` > `atom` (within the same directory, alphabetically first wins)
 4. Deletes all non-canonical copies
 5. Updates each `mapping.json`:
    - Removed primary kernels: sets `"filename": null`, `"status": "deduplicated"`, adds `"deduplicated_to": "<subdir>/<canonical_file>"`
@@ -550,7 +560,7 @@ These checks can be automated with a simple Python script that loads each manife
 
 **This section only applies when the user has explicitly requested manifest fixup after IR collection.** Do not proactively fix manifests during a normal IR generation run.
 
-When the user requests manifest fixup, apply this procedure after IR generation completes:
+For ATOM, follow the MiniMax-M3 adapter update procedure above and retain all three fixed cases. For the other sources, apply this procedure after IR generation completes:
 
 1. **Analyze failures** in each `mapping.json`. Group failures by root cause (missing flags, wrong arguments, API drift, OOM, unsupported arch, upstream bugs).
 

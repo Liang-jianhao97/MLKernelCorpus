@@ -62,14 +62,14 @@ For an adapter update:
 3. Regenerate the manifest, using explicit symbol/test overrides where needed.
    Record the selected commit and source/test hashes. Do not disable the runner's
    hash checks to accept a different checkout or overwrite reference results.
-4. Run the selected revision's native UTs, then all three trace-shape extraction
+4. On gfx1250, run the selected revision's native UTs, then all three trace-shape extraction
    commands. Confirm one target launch and the expected compiled target/IR for
    each case. Report the two validation scopes separately. If native tests lack
    coverage for a changed contract, address that upstream before claiming accuracy.
 
-Without the required runtime or hardware, report the mapping/adapter changes as
-unvalidated and record the extraction skips. The resolver's source-move/rename
-tests do not establish runtime compatibility with an untested ATOM revision.
+When native UTs cannot run, record native validation as skipped. Cross-compilation
+and the resolver's source-move/rename tests do not establish runtime compatibility
+with an untested ATOM revision.
 
 ## Generate
 
@@ -100,10 +100,18 @@ manifest intact. Do not drop a fixed case or substitute an unrelated kernel.
   revision. If an adapter changed, verify its dispatch before claiming success.
 - When a gfx1250 GPU is available, run the recorded native UT command from the
   ATOM checkout and each extraction command from the corpus root. Record actual
-  outcomes separately; never carry reference validation forward as a new pass.
-- Without a gfx1250 GPU, still generate and inspect the manifest. Record all
+  outcomes separately. If AITER detects an unsupported `gfx1250-strict` alias,
+  set `GPU_ARCHS=gfx1250` for the native UT command after verifying the host.
+  Never carry reference validation forward as a new pass.
+- On another HIP GPU, append `--target-arch gfx1250` to each extraction command
+  in a fresh process. The runner sets `TRITON_OVERRIDE_ARCH` and `GPU_ARCHS`
+  before imports, allocates input tensors and compiles without launching.
+  Record `cross_compiled` and `host_architecture` for each verified gfx1250 IR.
+  Expect zero target launches and `gpu_completion_confirmed=false`. Mark native
+  gfx1250 UTs as skipped.
+- Without any visible HIP GPU, still generate and inspect the manifest. Record all
   three IR entries as `skipped` with the hardware requirement in the corpus
-  mapping. Do not run a model or replace the workload to avoid this limitation.
+  mapping and mark native UTs as skipped. Keep the fixed workload unchanged.
 - Return the workload hash, selected ATOM commit, source mapping, generated path
-  and validation performed to the main corpus agent. Phase 4 collects the named
+  and validation performed to the main corpus agent. Phase 4A collects the named
   target IR files into `MI450/kernels/atom/`.

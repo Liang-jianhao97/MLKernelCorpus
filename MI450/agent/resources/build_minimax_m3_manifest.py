@@ -178,7 +178,11 @@ def build(args):
         "reference_accuracy": workload["reference_accuracy"],
         "selection_rule": workload["selection"],
         "working_directory": "MLKernelCorpus repository root",
-        "runtime_setup": "Put the selected ATOM checkout and compatible AITER on PYTHONPATH; IR extraction requires a gfx1250 GPU.",
+        "runtime_setup": (
+            "Put the selected ATOM checkout and compatible AITER on PYTHONPATH. "
+            "Run natively on gfx1250 or append --target-arch gfx1250 on another HIP GPU "
+            "to compile without launching."
+        ),
     }
     return {
         "metadata": metadata,

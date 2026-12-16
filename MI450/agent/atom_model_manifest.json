@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_at": "2026-12-02T03:55:55+00:00",
+    "generated_at": "2026-12-16T10:35:43+00:00",
     "target_arch": "gfx1250",
     "workload_file": "MI450/agent/workloads/minimax_m3.json",
     "workload_sha256": "a47e671a5f8dfc110961cafd371b98b4fe21805c166054a267879ce2f259cafe",
@@ -69,7 +69,7 @@
       "rule": "Useful work / estimated logical bytes > compute reference / HBM reference. Compute-side roofline classification is not proof of an observed compute bottleneck. Integer compare counts are separate from FLOPs."
     },
     "working_directory": "MLKernelCorpus repository root",
-    "runtime_setup": "Put the selected ATOM checkout and compatible AITER on PYTHONPATH; IR extraction requires a gfx1250 GPU."
+    "runtime_setup": "Put the selected ATOM checkout and compatible AITER on PYTHONPATH. Run natively on gfx1250 or append --target-arch gfx1250 on another HIP GPU to compile without launching."
   },
   "models": {
     "minimax-m3": {
