@@ -138,7 +138,7 @@ Launch **three subagents in parallel**. Each subagent operates on different task
 ### Subagent A1: Aiter Model Manifest
 
 Launch a subagent using the prompt from `MI450/agent/extract_aiter_triton_kernels.md`.
-When regenerating the manifest, pass the [V4.1 Flash prefill GEMMs](#v41-flash-prefill-gemms) section to A1 with the extraction prompt.
+When regenerating the manifest, pass the [DeepSeek V4.1 Flash prefill GEMMs](#deepseek-v41-flash-prefill-gemms) section to A1 with the extraction prompt.
 
 When launching this subagent, provide these additional instructions:
 
@@ -147,7 +147,7 @@ When launching this subagent, provide these additional instructions:
 - Your working directory for reading `forks.txt` is `/root/MI450KernelCorpus/MI450/agent/`.
 - A reference script exists at `MI450/agent/resources/build_aiter_manifest.py` that can accelerate manifest generation. See `extract_aiter_triton_kernels.md` for details.
 
-#### V4.1 Flash prefill GEMMs
+#### DeepSeek V4.1 Flash prefill GEMMs
 
 Add one `gemm_a16w16` entry per row to `models["deepseek-v4.1"].kernels` in `aiter_model_manifest.json`. TP1 and TP4 share these local shapes at concurrency 64. All four exceed the modeled gfx1250 ridge point (~189 FLOP/byte), including the two that AITER dispatches to `bandwidth_bound`.
 
@@ -356,7 +356,7 @@ Same procedure as Phase 4A, but:
 - Run commands invoke aiter benchmark scripts as Python modules (e.g. `python -m op_tests.op_benchmarks.triton.bench_gemm_a16w16 -M 1 -N 7168 -K 2048`)
 - All four env vars must be set: `GPU_ARCHS`, `AITER_AOT_REPLAY`, `TRITON_OVERRIDE_ARCH`, `TRITON_ALWAYS_COMPILE`
 
-Before collection, check the manifest for the [V4.1 Flash prefill GEMMs](#v41-flash-prefill-gemms). If a saved manifest lacks any rows, report which ones require regeneration and leave it unchanged. Verify the Gluon dispatch and gfx1250 wave32 target for each collected row. Preserve all shape mappings through Phase 6 deduplication.
+Before collection, check the manifest for the [DeepSeek V4.1 Flash prefill GEMMs](#deepseek-v41-flash-prefill-gemms). If a saved manifest lacks any rows, report which ones require regeneration and leave it unchanged. Verify the Gluon dispatch and gfx1250 wave32 target for each collected row. Preserve all shape mappings through Phase 6 deduplication.
 
 For each kernel entry in `aiter_model_manifest.json`:
 
