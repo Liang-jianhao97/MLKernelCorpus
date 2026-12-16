@@ -149,7 +149,7 @@ def run_dedup(kernels_dir: str, dry_run: bool = False) -> dict:
             )
             success = sum(
                 1 for k in kernel_list
-                if k.get("status") in ("success", "launch_failed_ir_captured")
+                if k.get("status") in ("success", "cross_compiled", "launch_failed_ir_captured")
                 and k.get("filename") is not None
             )
             failed = sum(
