@@ -67,18 +67,11 @@ For each CSV file:
 
 Merge the two sources: `model_shapes.json` provides the kernel types and shapes, the CSVs provide the tuned kernel names and performance data.
 
-### 1c. DeepSeek V4.1 Flash prefill baseline
+### 1c. DeepSeek V4.1 Flash prefill
 
-When rebuilding `models["deepseek-v4.1"].kernels`, retain these four `gemm_a16w16` cases even if the model files omit them. TP1 and TP4 share the same local shapes at concurrency 64. Include each row once alongside the other operators.
-
-| M × N × K | Output | Gluon `kernel_type` | Block M × N × K | `NUM_BUFFERS` | `num_warps` |
-| --- | --- | --- | --- | ---: | ---: |
-| 7168 × 512 × 5120 | BF16 | `compute_bound` | 128 × 128 × 64 | 5 | 8 |
-| 8192 × 512 × 5120 | BF16 | `compute_bound` | 128 × 128 × 64 | 5 | 8 |
-| 7168 × 1024 × 5120 | FP32 | `bandwidth_bound` | 128 × 128 × 128 | 2 | 2 |
-| 8192 × 1024 × 5120 | FP32 | `bandwidth_bound` | 128 × 128 × 128 | 2 | 2 |
-
-Use contiguous BF16 inputs `X[M,K]` and `W[N,K]` for `X @ W.T` (TN), with no bias or activation. Set `backend="gluon"`, `persistent=False` and `waves_per_eu=0` for both variants. Set `REGISTER_STORE=0` for `compute_bound` only. Both dispatch variants are compute-bound by arithmetic intensity.
+- Map `DeepSeek V4.1 Flash` in `model_shapes.json` to the existing `deepseek-v4.1` model. For each unsharded `gemm_a16w16` pair (N, K), generate one case for M = 7168 and one for M = 8192.
+- Match each (M, N, K) to the four Flash entries in the [checked-in baseline](aiter_model_manifest.json). Use its pairs if the AITER checkout predates this model.
+- Preserve the output dtype, TN layout, Gluon config and absence of bias and activation. Regenerate commands against the selected checkout. Call the wrapper directly if the CLI cannot reproduce a case. Report any mismatch.
 
 ## Phase 2: Locate aiter Triton kernel sources and benchmark scripts
 
@@ -187,8 +180,6 @@ Known current patterns (verify with `--help` before using):
 ### Model-specific invocation
 
 Many benchmark scripts support `--model <name>` which reads shapes from `model_shapes.json` automatically. For the manifest, prefer explicit shape arguments over `--model` so the downstream IR agent knows exactly what shapes are being compiled.
-
-For the [DeepSeek V4.1 Flash baseline](#1c-deepseek-v41-flash-prefill-baseline), verify the wrapper and dispatch against the selected AITER checkout. If the CLI cannot reproduce the output dtype or launch config, set `run.benchmark_script` to `null` and use `python -c` to call `gemm_a16w16` with explicit `dtype` and `config`. Set `arch_info._CACHED_ARCH = 'gfx1250'` before importing the wrapper because `collect_ir.py` only patches module invocations. Verify the output shape, dtype and emitted kernel for each row. Report unsupported cases without substituting defaults.
 
 ### Cross-compilation note
 
